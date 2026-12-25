@@ -370,4 +370,12 @@ def missing_anchors(path):
             html = fh.read()
     except OSError:
         return list(ANCHORS)
-    return [anchor for anchor in ANCHORS if anchor not in html]
+    missing = []
+    for anchor in ANCHORS:
+        if anchor == '<div id="root">':
+            # Hermes' Webapp renderer writes <div id="root" class="scrollbar-dt">.
+            if '<div id="root"' not in html:
+                missing.append(anchor)
+        elif anchor not in html:
+            missing.append(anchor)
+    return missing

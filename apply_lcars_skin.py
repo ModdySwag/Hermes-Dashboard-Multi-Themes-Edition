@@ -460,6 +460,101 @@ __THEME_RULES__
 """ + M_STYLE_E).replace("__BRIDGE__", _bg(uri, "__BRIDGE__")).replace("__THEME_RULES__", theme_rules)
 
 
+def _lcars_mix(hex_color, pct):
+    return "color-mix(in srgb, " + hex_color + " " + str(pct) + "%, transparent)"
+
+
+def build_webapp_tokens():
+    """Per-theme overrides for the Hermes v1.x Webapp / Desktop renderer tokens.
+
+    hermes webapp serves the Hermes Desktop renderer from
+    apps/desktop/dist-webapp. It paints itself from --theme-* / --dt-* /
+    --portal-* variables that the Desktop ThemeProvider sets inline on <html>.
+    !important on our html.lcars-skin.theme-N rules beats those inline values.
+    Everything is derived from the same THEMES table as the dashboard skin, so
+    the 13 LCARS themes stay identical across both surfaces.
+    """
+    out = ["      /* LCARS v2: Hermes Webapp / Desktop renderer token adapter (Hermes v1.0.8+) */"]
+    for i, th in enumerate(THEMES):
+        o, p, l, b, r, k = (th["orange"], th["peach"], th["lilac"],
+                            th["blue"], th["red"], th["black"])
+        rules = [
+            "--theme-foreground:" + p + " !important;",
+            "--theme-primary:" + o + " !important;",
+            "--theme-secondary:" + l + " !important;",
+            "--theme-accent-soft:" + b + " !important;",
+            "--theme-midground:" + o + " !important;",
+            "--theme-warm:" + o + " !important;",
+            "--theme-background-seed:" + _lcars_mix(k, 42) + " !important;",
+            "--theme-sidebar-seed:" + _lcars_mix(k, 55) + " !important;",
+            "--theme-card-seed:" + _lcars_mix(k, 72) + " !important;",
+            "--theme-elevated-seed:" + _lcars_mix(k, 88) + " !important;",
+            "--theme-bubble-seed:" + _lcars_mix(k, 78) + " !important;",
+            "--theme-mix-sidebar:100% !important;",
+            "--dt-primary-foreground:" + k + " !important;",
+            "--dt-secondary-foreground:" + k + " !important;",
+            "--dt-accent-foreground:" + k + " !important;",
+            "--dt-border:" + _lcars_mix(o, 55) + " !important;",
+            "--dt-input:" + _lcars_mix(k, 75) + " !important;",
+            "--dt-ring:" + o + " !important;",
+            "--dt-muted:" + _lcars_mix(k, 60) + " !important;",
+            "--dt-midground-foreground:" + k + " !important;",
+            "--dt-primary-solid:" + o + " !important;",
+            "--dt-primary-solid-foreground:" + k + " !important;",
+            "--dt-composer-ring:" + o + " !important;",
+            "--dt-destructive:" + r + " !important;",
+            "--dt-destructive-foreground:" + k + " !important;",
+            "--dt-sidebar-border:" + _lcars_mix(o, 55) + " !important;",
+            "--dt-user-bubble-border:" + _lcars_mix(o, 55) + " !important;",
+            "--portal-raw-accent:" + o + " !important;",
+            "--portal-surface-brand:" + o + " !important;",
+            "--portal-raw-accent-on:" + k + " !important;",
+            "--portal-text-on-brand:" + k + " !important;",
+            "--portal-text-brand:" + o + " !important;",
+            "--portal-raw-blue-ink-dark:" + o + " !important;",
+            "--portal-raw-blue:" + o + " !important;",
+        ]
+        out.append("      html.lcars-skin.theme-%d { %s }" % (i, " ".join(rules)))
+    out.append("""      /* Webapp surfaces: let the LCARS wallpaper show through the large wrappers. */
+      html.lcars-skin [class*="bg-background"],
+      html.lcars-skin [class*="bg-(--ui-bg-chrome)"],
+      html.lcars-skin .discovery-splash-layer,
+      html.lcars-skin .discovery-welcome-card { background-color: transparent !important; }
+      html.lcars-skin .portal-sidebar { background-color: color-mix(in srgb, var(--lcars-black) 50%, transparent) !important; }
+      html.lcars-skin .lcars-frame { z-index: 2147483000; }
+      html.lcars-skin #lcars-panel { z-index: 2147483001; }
+""")
+    return "\n".join(out)
+
+
+def is_webapp_target(target):
+    """True for the Hermes Webapp / Desktop renderer bundle (not the dashboard)."""
+    parts = [p.lower() for p in os.path.normpath(os.path.abspath(target)).split(os.sep)]
+    if "dist-webapp" in parts:
+        return True
+    for i in range(max(0, len(parts) - 3)):
+        if parts[i] == "apps" and parts[i + 1] == "desktop" and parts[i + 2] == "dist":
+            return True
+    return False
+
+
+def build_webapp_style(uri):
+    """LCARS CSS for the Hermes Webapp / Desktop renderer.
+
+    Reuses the palette, wallpaper, header and control styles built for the
+    classic dashboard, drops the dashboard-only Tailwind utility overrides
+    (they would catch the renderer's own bg-primary-* classes), and appends
+    the Desktop token adapter above.
+    """
+    html = build_style(uri)
+    css = html.split("<style>", 1)[1].rsplit("</style>", 1)[0]
+    start = css.index("      html.lcars-skin #root > div,\n      html.lcars-skin .bg-background,")
+    end = css.index("      /* ===== per-theme palette overrides ===== */")
+    css = css[:start] + css[end:]
+    css += "\n" + build_webapp_tokens() + "\n"
+    return M_STYLE_S + "\n    <style>" + css + "</style>\n" + M_STYLE_E
+
+
 def build_body():
     names_json = json.dumps([t["name"] for t in THEMES])
     return (M_BODY_S + """
@@ -842,6 +937,7 @@ def main():
         )
 
     uri = bridge_datauri()
+    webapp = is_webapp_target(target)
     n = copy_assets(target)
     web_dist = os.path.dirname(os.path.abspath(target))
     html = open(target, encoding="utf-8").read()
@@ -865,24 +961,32 @@ def main():
                              (M_STABLE_S, M_STABLE_E, False)):
         html = strip_block(html, s, e, separator_before=sep_before)
 
-    for anchor in ("<title>", "</head>", '<div id="root">', "</body>"):
-        if anchor not in html:
-            raise SystemExit("LCARS cannot find anchor " + repr(anchor) + " in target")
+    missing_anchors = [a for a in ("<title>", "</head>", "</body>") if a not in html]
+    if not re.search(r'<div id="root"[\s>]', html):
+        missing_anchors.append('<div id="root">')
+    if missing_anchors:
+        raise SystemExit("LCARS cannot find anchor " + repr(missing_anchors[0]) + " in target")
 
     html = re.sub(r"<title>.*?</title>", "<title>Moddys Dashboard</title>", html, count=1, flags=re.S)
     html = html.replace("</title>", "</title>\n" + build_head(), 1)
-    html = html.replace("</head>", build_style(uri) + "\n  </head>", 1)
+    style_html = build_webapp_style(uri) if webapp else build_style(uri)
+    html = html.replace("</head>", style_html + "\n  </head>", 1)
     body = build_body()
-    # Honour (and record) the opt-out: an explicit --no-chat-stability writes the
-    # marker, --chat-stability clears it, and a plain run - which is what the
-    # auto-heal does - follows whatever the user last chose.
-    if args.no_chat_stability:
-        _write_marker(STABLE_OFF)
-    elif args.chat_stability:
-        _clear_marker(STABLE_OFF)
-    stability_on = not (args.no_chat_stability or os.path.isfile(STABLE_OFF))
-    if stability_on:
-        body += "\n" + build_chat_stable()
+    # The chat view-stability script is for the classic dashboard's xterm /chat
+    # tab; the Webapp uses its own chat renderer, so that surface never gets it.
+    if webapp:
+        stability_on = False
+    else:
+        # Honour (and record) the opt-out: an explicit --no-chat-stability writes the
+        # marker, --chat-stability clears it, and a plain run - which is what the
+        # auto-heal does - follows whatever the user last chose.
+        if args.no_chat_stability:
+            _write_marker(STABLE_OFF)
+        elif args.chat_stability:
+            _clear_marker(STABLE_OFF)
+        stability_on = not (args.no_chat_stability or os.path.isfile(STABLE_OFF))
+        if stability_on:
+            body += "\n" + build_chat_stable()
     html = html.replace("</body>", body + "\n  </body>", 1)
 
     tmp = target + ".tmp"
@@ -890,15 +994,21 @@ def main():
     os.replace(tmp, target)
 
     print("[LCARS] skin applied to " + target)
+    print("[LCARS] surface: " + ("Hermes Webapp / Desktop renderer" if webapp else "classic dashboard"))
     print("[LCARS] themes: " + str(len(THEMES)))
     print("[LCARS] wallpaper files copied: " + str(n))
     print("[LCARS] asset references repaired: " + str(asset_fixes))
     print("[LCARS] bridge photo embedded: " + ("yes" if "data:image/jpeg" in html else "NO"))
     print("[LCARS] theme cycler present: " + ("yes" if 'id="lcars-theme-btn"' in html else "NO"))
     print("[LCARS] options panel present: " + ("yes" if 'id="lcars-panel"' in html else "NO"))
-    print("[LCARS] chat view stability present: "
-          + ("yes" if M_STABLE_S in html else "no" + ("" if stability_on else " (opted out; "
-             + STABLE_OFF + " - run with --chat-stability to restore)")))
+    if webapp:
+        print("[LCARS] chat view stability: not used on the Webapp surface")
+    else:
+        print("[LCARS] chat view stability present: "
+              + ("yes" if M_STABLE_S in html else "no" + ("" if stability_on else " (opted out; "
+                 + STABLE_OFF + " - run with --chat-stability to restore)")))
+    if webapp:
+        print("[LCARS] webapp token adapter: " + ("yes" if "--theme-background-seed" in html else "NO"))
 
 
 def _main():

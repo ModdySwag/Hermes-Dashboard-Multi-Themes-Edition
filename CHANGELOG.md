@@ -2,6 +2,48 @@
 
 The LCARS multi-theme skin for the Hermes Agent web dashboard.
 
+## v2.0.0 — 2026-12-25 — Hermes Webapp support
+
+### Added
+- **The LCARS skin now covers the Hermes gateway Webapp renderer.** `hermes webapp` serves
+  the Hermes Desktop renderer from `apps/desktop/dist-webapp/index.html`. The installer
+  finds that bundle when it has been built and applies the same 13 LCARS themes, wallpaper
+  set, Theme Options panel, opacity slider and theme persistence as on the classic
+  dashboard. A new Desktop token adapter maps the renderer's `--theme-*`, `--dt-*` and
+  `--portal-*` variables per LCARS theme, makes the large portal wrappers transparent over
+  the wallpaper, and keeps the header/controls above the Webapp's own modals.
+- `python apply.py --check` now also reports `webapp target`, `webapp structure` and
+  `webapp skin`.
+- `--restore` and `--remove` cover both renderers; Webapp backups carry a `-webapp` suffix
+  and records their own `target.txt`. The latest-restore lookup now refuses to fall back
+  to a backup recorded for a different target.
+- Auto-heal now checks the dashboard **and** the built Webapp and re-applies both from the
+  one watchdog pass. An older installer bundle (no Webapp finder) still works unchanged.
+- New sandbox fixture and regression checks for the Webapp surface. The sandbox suite is
+  now **54 checks** (up from 43); the 72-scenario three-engine chat harness is unchanged.
+
+### Verified
+- Hermes Agent **v1.0.8** (installed build), live Webapp at `http://127.0.0.1:9120`:
+  loaded with the LCARS header, wallpaper, orange/peach palette, Theme Options panel and
+  opacity slider; all **13 themes** cycled with 13 distinct foregrounds and 13 distinct
+  wallpapers; all **12** wallpaper URLs returned HTTP 200; Escape closed the panel; reload
+  kept the theme; **0** console errors and **0** page errors.
+- Webapp at **390 px**: Theme Options was on-screen and hit-testable (50×21 px gear/chevron
+  button), the panel (224×141 px) fitted in the viewport, and cycling changed the theme.
+- Overwrite test: restored the Webapp index to its stock bytes, removed its `lcars-bg`,
+  confirmed `has_skin(webapp) == False`, ran the installed watchdog once; it re-skinned
+  the dashboard and Webapp and logged `+ Hermes Webapp renderer`.
+- Classic dashboard v1.5.0 results still hold (17 built-in pages + 2 plugin tabs, zero
+  uncaught page errors, 72/72 harness scenarios).
+
+### Scope
+- Covered surfaces: `hermes_cli/web_dist` (classic dashboard) and
+  `apps/desktop/dist-webapp` (gateway Webapp).
+- The Electron Hermes Desktop app's own `apps/desktop/dist` bundle is not modified by
+  this release.
+- Hermes v1.1.1 source was reviewed: no changes to the theme provider, app shell,
+  stylesheet entry, sidebar or `/chat` page versus v1.0.8.
+
 ## v1.5.0 — 2026-12-25 — Hermes 1.x check + small-screen fix
 
 ### Fixed

@@ -21,7 +21,7 @@ WHAT YOU SHOULD SEE IN THIS FOLDER
     assets/              - licensing / attribution notes
     LICENSE              - the MIT license
     SECURITY.md          - security & privacy notes
-    CHANGELOG.md         - what changed in each release (v1.5.0 is current)
+    CHANGELOG.md         - what changed in each release (v2.0.0 is current)
     read me.txt          - this file
 
 That is the complete package. Nothing else needs extracting.
@@ -299,8 +299,10 @@ Once the update finishes, the theme restores itself: within a minute on Windows
 SYSTEM & BROWSER COMPATIBILITY
 ------------------------------------------------------------
 
-This skin targets the Hermes Agent web dashboard (served locally at
-http://127.0.0.1:9119/sessions). It is visual-only and safe to apply.
+This skin targets the Hermes Agent web UI: the classic dashboard (served
+locally at http://127.0.0.1:9119/sessions) and, since v2.0.0, the gateway
+Webapp renderer (hermes webapp; default http://127.0.0.1:9120). It is
+visual-only and safe to apply.
 
 Operating systems (where Hermes Agent runs):
   - Windows 10 / 11        -> use run.bat
@@ -323,21 +325,30 @@ Dashboard requirements:
   - Original dashboard is auto-backed-up on first apply; --restore returns it
     exactly.
 
-Compatibility check (2026-12-25, v1.5.0):
-  - Verified live against Hermes Agent v1.0.8 (the installed dashboard build):
-    17 built-in pages plus 2 plugin tabs rendered with the skin, all 13 themes
-    cycled and persisted, all 12 wallpaper files served. Checked against the
-    v1.1.1 source too: its changes leave the theme provider, app shell and
-    /chat page alone.
-  - Theme Options now stays on-screen on a narrow (390 px) window: the header
-    compacts and the button keeps its gear icon. Earlier releases pushed the
-    button off-screen on phones.
-  - The Models/Analytics data-series colours now follow the active LCARS theme.
-  - Heads-up: Hermes v1.0.8 marks `hermes dashboard` as deprecated in favour of
-    its gateway Webapp and Hermes Desktop app. Those use separate renderer
-    bundles and are NOT skinned by this release; the installer targets
-    hermes_cli/web_dist/index.html.
-  - See CHANGELOG.md for the full v1.5.0 notes and earlier releases.
+Compatibility check (2026-12-25, v2.0.0):
+  - Classic dashboard: verified live against Hermes Agent v1.0.8. 17 built-in
+    pages plus 2 plugin tabs rendered with the skin, all 13 themes cycled and
+    persisted, all 12 wallpaper files served. Checked against the v1.1.1 source
+    too: its changes leave the theme provider, app shell and /chat page alone.
+  - NEW in v2.0.0 - Hermes Webapp: when the Webapp renderer has been built
+    (run `hermes webapp` once; it lives in apps/desktop/dist-webapp), the
+    installer skins it too. The live Webapp loaded with the LCARS header,
+    wallpaper, palette, Theme Options panel and opacity slider; 13 themes
+    cycled with distinct wallpapers and foregrounds; reload kept the theme;
+    all 12 wallpaper URLs returned 200; zero console/page errors. At 390 px
+    Theme Options was on-screen, clickable and the panel fitted.
+  - Theme Options stays on-screen on a narrow window in both renderers: the
+    header compacts and the button keeps its gear icon. Earlier releases
+    pushed the button off-screen on phones.
+  - The Models/Analytics data-series colours follow the active LCARS theme.
+  - Auto-heal covers BOTH renderers. Simulated overwrite test: restored the
+    Webapp index to stock, removed lcars-bg, ran the watchdog -> it re-skinned
+    the dashboard and the Webapp and logged the heal.
+  - Sandbox suite: 54 checks (dashboard, chat add-on, Webapp token adapter).
+  - Scope note: this covers the classic dashboard and the gateway Webapp.
+    The Electron Hermes Desktop app's own apps/desktop/dist bundle is not
+    modified by this release.
+  - See CHANGELOG.md for the full v2.0.0 notes and earlier releases.
 
 Notes:
   - Wallpapers are original works by Moddy (MIT licensed) - see assets/ATTRIBUTION.md.

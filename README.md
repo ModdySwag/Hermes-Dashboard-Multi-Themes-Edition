@@ -4,18 +4,20 @@
 ![Platform: web](https://img.shields.io/badge/platform-web-0A7A6C?style=flat-square)
 [![Latest release](https://img.shields.io/github/v/release/ModdySwag/Hermes-Dashboard-Multi-Themes-Edition?color=FFB86B&label=release&style=flat-square)](https://github.com/ModdySwag/Hermes-Dashboard-Multi-Themes-Edition/releases)
 
-> **Prerequisite:** This is a skin for the **Hermes Agent web dashboard**. You must have
-> Hermes Agent installed and the web dashboard enabled *before* using this mod.
+> **Prerequisite:** This is a skin for the **Hermes Agent web UI** — the classic web dashboard
+> and, since v2.0.0, the gateway Webapp renderer. You must have Hermes Agent installed
+> *before* using this mod.
 >
 > Install/setup info: https://hermes-agent.nousresearch.com/docs/user-guide/features/web-dashboard
 
-An LCARS themed, multi-theme reskin for the **Hermes Agent** web dashboard.
+An LCARS themed, multi-theme reskin for the **Hermes Agent** web dashboard and Webapp.
 Visual-only, safe to apply, and it never touches your Hermes config, sessions, or keys.
 
 Built by Moddy — http://www.moddys.net · Licensed MIT.
 
 ## What it does
 - Several LCARS themes (an embedded "Enterprise Bridge" photo + wallpaper themes).
+- **Classic dashboard + Hermes Webapp (new in v2.0.0):** the installer finds both renderers and skins them with the same 13 themes, Theme Options panel, opacity slider and wallpaper. The new gateway Webapp (`hermes webapp`, served from `apps/desktop/dist-webapp`) is skinned automatically when its bundle has been built.
 - One-command install: `run.bat` (Windows) or `run.sh` (macOS / Linux).
 - Auto-detects your Hermes dashboard, backs it up, and applies the skin.
 - **Checks everything first:** before touching anything it verifies every file
@@ -37,7 +39,7 @@ Built by Moddy — http://www.moddys.net · Licensed MIT.
 ## Quick start
 1. Download `lcars-installer.zip` from the [Releases](../../releases) page and extract it.
 2. Double-click `run.bat` (Windows) or `run.sh` (macOS / Linux).
-3. Refresh your dashboard at `http://127.0.0.1:9119/sessions`.
+3. Refresh your dashboard at `http://127.0.0.1:9119/sessions` — or, if you use the new Webapp, run `hermes webapp` once to build it; the installer skins it too.
 
 Something not working? Run `python3 apply.py --check` for a plain-English
 readiness report (it changes nothing).
@@ -69,20 +71,31 @@ Tested headless in Chromium, Firefox, and WebKit with **zero script errors**.
   Backups are mirrored into Hermes' data folder (`lcars-backups/`) so they survive you
   moving or deleting the installer bundle.
 
-**Compatibility check — 2026-12-25:**
-- Verified against **Hermes Agent v1.0.8** (installed dashboard, live browser audit)
+**Compatibility check — 2026-12-25 (v2.0.0):**
+- Verified against **Hermes Agent v1.0.8** (installed build, live browser audit)
   and **v1.1.1** (latest stable; its source diff leaves the theme provider, app shell,
   stylesheet entry, sidebar and `/chat` page unchanged).
-- 13 themes cycle and persist; 12 wallpapers serve; 17 built-in dashboard pages plus
-  2 plugin tabs render with the skin.
-- Chat view-stability harness: 72 scenarios over Chromium, Firefox and WebKit, 0 failures.
-- Small screens: Theme Options stays on-screen and opens at 390 px.
-- Auto-heal has re-skinned the dashboard after every Hermes update so far,
-  including v1.0.8 on 2026-12-23.
+- **Classic dashboard** (`hermes_cli/web_dist`): 17 built-in pages plus 2 plugin tabs
+  render with the skin; 13 themes cycle and persist; 12 wallpapers serve; 72
+  chat view-stability scenarios pass over Chromium, Firefox and WebKit.
+- **Hermes Webapp** (`apps/desktop/dist-webapp`): the live renderer loads with the
+  LCARS header, wallpaper, LCARS palette, Theme Options panel and opacity slider.
+  13 themes cycle with distinct wallpapers and foregrounds; all 12 wallpaper URLs
+  return 200; reload keeps the theme; zero console/page errors.
+- Small screens: Theme Options stays on-screen and opens at 390 px on the dashboard
+  and the Webapp (verified down to 320 px on the dashboard).
+- **Auto-heal** covers both renderers: with the Webapp index restored to stock and
+  its `lcars-bg` removed, the watchdog re-skinned both targets and logged it.
+  It has re-skinned the dashboard after every Hermes update so far, including
+  v1.0.8 on 2026-12-23.
+- Sandbox suite: **54 checks**, covering the dashboard, the chat add-on and the
+  Webapp token adapter.
 
-**Heads-up:** Hermes v1.0.8 marks `hermes dashboard` as deprecated in favour of its
-newer gateway Webapp and Desktop app. Those are separate renderer bundles and are
-**not** skinned by this release — the installer targets `hermes_cli/web_dist`.
+**Webapp note:** Hermes v1.0.8 marks `hermes dashboard` as deprecated in favour of its
+gateway Webapp and Hermes Desktop app. LCARS v2 now follows the **gateway Webapp**
+(`hermes webapp`, default `http://127.0.0.1:9120`); the Electron Desktop app's own
+`apps/desktop/dist` bundle is not modified by this release. If the Webapp is built
+after LCARS is installed, the one-minute watchdog picks it up on its next pass.
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 

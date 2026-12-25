@@ -242,9 +242,41 @@ def main():
     proc8 = installer(target, "--check")
     check("apply.py --check READY", proc8.returncode == 0 and "result: READY" in proc8.stdout,
           proc8.stdout.strip().splitlines()[-1] if proc8.stdout.strip() else "")
-    check("--check reports the installer version", "[LCARS] installer: v1.5.0" in proc8.stdout)
+    check("--check reports the installer version", "[LCARS] installer: v2.0.0" in proc8.stdout)
 
     check("the pristine copy was never written", sha(original) == orig_sha)
+
+    # 9. LCARS v2: the Hermes Webapp / Desktop renderer bundle (class-bearing #root)
+    web_fixture = os.path.join(HERE, "tests", "fixtures", "webapp", "index.html")
+    wdir = os.path.join(root, "dist-webapp")
+    os.makedirs(wdir, exist_ok=True)
+    wtarget = os.path.join(wdir, "index.html")
+    shutil.copyfile(web_fixture, wtarget)
+    wproc = run([sys.executable, ENGINE, "--target", wtarget])
+    check("webapp: apply exit 0", wproc.returncode == 0, (wproc.stderr or "").strip()[:200])
+    whtml = read(wtarget)
+    check("webapp: uses the Desktop token adapter", "Hermes Webapp / Desktop renderer token adapter" in whtml)
+    check("webapp: skin markers once", all(whtml.count(s) == 1 and whtml.count(e) == 1 for s, e in PAIRS[:3]))
+    check("webapp: no classic-only chat script injected",
+          STABLE_S not in whtml and STABLE_E not in whtml)
+    check("webapp: 13 Desktop token themes",
+          len(re.findall(r"html\.lcars-skin\.theme-\d+ \{[^}]*--theme-background-seed", whtml)) == 13)
+    check("webapp: dashboard bg-primary override not applied",
+          "html.lcars-skin .bg-primary," not in whtml)
+    check("webapp: wallpapers copied beside the renderer",
+          os.path.isdir(os.path.join(wdir, "lcars-bg"))
+          and len(os.listdir(os.path.join(wdir, "lcars-bg"))) >= 12)
+    wfirst = sha(wtarget)
+    wproc2 = run([sys.executable, ENGINE, "--target", wtarget])
+    check("webapp: re-apply exit 0", wproc2.returncode == 0)
+    check("webapp: re-apply byte-stable", wfirst == sha(wtarget))
+    installer_mod.strip_skin(wtarget)
+    whtml = read(wtarget)
+    check("webapp: strip removes every marker and keeps the app root",
+          all(s not in whtml and e not in whtml for s, e in PAIRS)
+          and '<div id="root" class="scrollbar-dt">' in whtml and "</html>" in whtml)
+    check("webapp: strip removes the copied wallpapers",
+          not os.path.isdir(os.path.join(wdir, "lcars-bg")))
 
     print("\nsandbox: " + root)
     print("RESULT: " + ("ALL PASS" if not failures else "FAILURES: " + ", ".join(failures)))

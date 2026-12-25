@@ -199,11 +199,27 @@ def run():
                "(hermes_cli/web_dist/index.html). Nothing was applied.")
         return
 
+    # LCARS v2 also looks after the built Hermes Webapp renderer. An older bundle
+    # has no find_webapp_target(); getattr keeps that case working unchanged.
     try:
-        if apply_mod.has_skin(target):
-            return                                           # healthy: stay silent
-    except OSError:
-        pass
+        finder = getattr(apply_mod, "find_webapp_target", None)
+        webapp_target = finder(target) if finder else None
+    except Exception:
+        webapp_target = None
+    has_webapp = bool(webapp_target) and os.path.abspath(webapp_target) != os.path.abspath(target)
+
+    def _skin_present():
+        try:
+            if not apply_mod.has_skin(target):
+                return False
+            if has_webapp and not apply_mod.has_skin(webapp_target):
+                return False
+            return True
+        except OSError:
+            return False
+
+    if _skin_present():
+        return                                               # healthy: stay silent
 
     # Skin missing (Hermes update/revert) -> re-apply, then verify the effect.
     output = ""
@@ -215,14 +231,12 @@ def run():
     except Exception as e:                                   # noqa: BLE001
         output = f"{type(e).__name__}: {e}"
 
-    try:
-        healed = apply_mod.has_skin(target)
-    except OSError:
-        healed = False
+    healed = _skin_present()
 
     if healed:
-        msg = ("[LCARS auto-heal] dashboard skin was missing (Hermes update or revert) "
-               f"- re-applied to {target}")
+        where = target + (" + Hermes Webapp renderer" if has_webapp else "")
+        msg = ("[LCARS auto-heal] skin was missing (Hermes update or revert) "
+               f"- re-applied to {where}")
         _log(msg)
         print(msg)
     else:

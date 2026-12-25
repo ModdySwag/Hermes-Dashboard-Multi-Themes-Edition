@@ -67,7 +67,7 @@ import time
 
 import preflight
 
-__version__ = "1.5.0"
+__version__ = "2.0.0"
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKIN = os.path.join(HERE, "apply_lcars_skin.py")
@@ -124,38 +124,71 @@ def find_target(explicit=None):
     return None
 
 
-def hermes_root_from_target(target):
-    """Derive the Hermes data root from a dashboard path found outside the
-    standard locations (e.g. by the PC search), so backups and the auto-heal
-    watchdog still land in the real Hermes data folder.
+def _is_webapp_target(target):
+    """True for the Hermes Webapp / Desktop renderer bundle (not the dashboard)."""
+    parts = [p.lower() for p in os.path.normpath(os.path.abspath(target)).split(os.sep)]
+    if "dist-webapp" in parts:
+        return True
+    for i in range(max(0, len(parts) - 3)):
+        if parts[i] == "apps" and parts[i + 1] == "desktop" and parts[i + 2] == "dist":
+            return True
+    return False
 
-    Accepts <root>/hermes-agent/hermes_cli/web_dist or <root>/hermes_cli/web_dist.
-    Returns None when the path follows neither layout.
+
+def find_webapp_target(dashboard_target=None):
+    """Path to the built Hermes Webapp renderer (apps/desktop/dist-webapp/index.html).
+
+    Hermes only has this bundle after `hermes webapp` has built it. Returns None
+    when the Webapp has never been built, so a classic-only install is unchanged.
+    """
+    roots = []
+    if dashboard_target:
+        root = hermes_root_from_target(dashboard_target)
+        if root:
+            roots.append(root)
+    roots += _data_roots()
+    for root in roots:
+        for rel in (("hermes-agent", "apps", "desktop", "dist-webapp"),
+                    ("apps", "desktop", "dist-webapp")):
+            cand = os.path.join(root, *rel, "index.html")
+            if os.path.isfile(cand):
+                return cand
+    env_dist = os.environ.get("HERMES_WEBAPP_DIST")
+    if env_dist:
+        cand = os.path.join(env_dist, "index.html")
+        if os.path.isfile(cand):
+            return cand
+    return None
+
+
+def hermes_root_from_target(target):
+    """Derive the Hermes data root from a renderer path, so backups and the auto-heal
+    watchdog (and the Webapp sibling lookup) land in the real Hermes data folder.
+
+    Accepts <root>/hermes-agent/hermes_cli/web_dist, <root>/hermes_cli/web_dist,
+    <root>/hermes-agent/apps/desktop/dist-webapp or the Desktop app's
+    <root>/hermes-agent/apps/desktop/dist. Returns None for any other layout.
     """
     web_dist = os.path.dirname(os.path.abspath(target))
-    layout_agent = os.path.normpath(os.path.join("hermes-agent", "hermes_cli", "web_dist"))
-    layout_direct = os.path.normpath(os.path.join("hermes_cli", "web_dist"))
-
-    # Pass 1: the canonical <root>/hermes-agent/hermes_cli/web_dist layout.
-    cur = web_dist
-    for _ in range(4):
-        parent = os.path.dirname(cur)
-        if parent == cur:
-            break
-        if os.path.normpath(os.path.relpath(web_dist, parent)) == layout_agent:
-            return parent
-        cur = parent
-    # Pass 2: <root>/hermes_cli/web_dist (HERMES_HOME points at the data dir
-    # which contains hermes_cli directly). Must not mistake hermes-agent/ for
-    # the root, hence the separate pass.
-    cur = web_dist
-    for _ in range(4):
-        parent = os.path.dirname(cur)
-        if parent == cur:
-            break
-        if os.path.normpath(os.path.relpath(web_dist, parent)) == layout_direct:
-            return parent
-        cur = parent
+    agent_layouts = {
+        os.path.normpath(os.path.join("hermes-agent", "hermes_cli", "web_dist")),
+        os.path.normpath(os.path.join("hermes-agent", "apps", "desktop", "dist-webapp")),
+        os.path.normpath(os.path.join("hermes-agent", "apps", "desktop", "dist")),
+    }
+    direct_layouts = {
+        os.path.normpath(os.path.join("hermes_cli", "web_dist")),
+        os.path.normpath(os.path.join("apps", "desktop", "dist-webapp")),
+        os.path.normpath(os.path.join("apps", "desktop", "dist")),
+    }
+    for wanted in (agent_layouts, direct_layouts):
+        cur = web_dist
+        for _ in range(7):
+            parent = os.path.dirname(cur)
+            if parent == cur:
+                break
+            if os.path.normpath(os.path.relpath(web_dist, parent)) in wanted:
+                return parent
+            cur = parent
     return None
 
 
@@ -184,6 +217,8 @@ def make_backup(target):
     machines. Best-effort: a failed mirror is never fatal.
     """
     ts = time.strftime("%Y%m%d-%H%M%S")
+    if _is_webapp_target(target):
+        ts += "-webapp"
     for base in (BACKUPS, hermes_home_dir(target)):
         if not base:
             continue
@@ -245,9 +280,9 @@ def restore(target, name):
         sys.stderr.write("No backups found. Run apply.py once to create one.\n")
         sys.exit(1)
     if not name or name == "latest":
-        # Prefer a backup taken from THIS dashboard (multi-install safety).
+        # Prefer a backup taken from THIS renderer target (multi-install safety).
         wanted = os.path.abspath(target).replace("\\", "/").lower()
-        name = names[0]
+        name = None
         for n in names:
             p = backup_path(n, target)
             try:
@@ -257,6 +292,9 @@ def restore(target, name):
                         break
             except OSError:
                 continue
+        if name is None:
+            sys.stderr.write("No backups found for this target. Run apply.py once to create one.\n")
+            sys.exit(1)
     bd = backup_path(name, target)
     if not bd:
         sys.stderr.write("Backup not found or incomplete: " + name + "\n")
@@ -938,6 +976,34 @@ def _not_found(target, explicit, gui):
     sys.exit(1)
 
 
+def _apply_webapp_surface(dashboard_target):
+    """Also skin the built Hermes Webapp renderer when it is present.
+
+    Returns 0 when there is no Webapp bundle, when it was skinned successfully,
+    or its engine's non-zero exit code when it failed.
+    """
+    wt = find_webapp_target(dashboard_target)
+    if not wt or os.path.abspath(wt) == os.path.abspath(dashboard_target):
+        return 0
+    print("[LCARS] Hermes Webapp renderer found: " + wt)
+    missing = preflight.missing_anchors(wt)
+    if missing:
+        print("[LCARS] WARNING: Webapp renderer not skinned - missing " + ", ".join(missing))
+        return 0
+    if not has_skin(wt):
+        ts = make_backup(wt)
+        print("[LCARS] backed up current Webapp renderer to backups/" + ts)
+    proc = subprocess.run([sys.executable, SKIN, "--target", wt])
+    if proc.returncode != 0:
+        print("[LCARS] WARNING: Webapp skin failed with exit code " + str(proc.returncode))
+        return proc.returncode
+    if has_skin(wt):
+        print("[LCARS] verified: Webapp skin markers present - done.")
+        return 0
+    print("[LCARS] WARNING: Webapp skin markers not found after apply - please report this.")
+    return 1
+
+
 def main():
     args = sys.argv[1:]
     explicit = parse_target(args)
@@ -997,18 +1063,26 @@ def main():
         i = args.index("--restore")
         name = args[i + 1] if i + 1 < len(args) and not args[i + 1].startswith("--") else None
         restore(target, name)
+        wt = find_webapp_target(target)
+        if name is None and wt and os.path.abspath(wt) != os.path.abspath(target):
+            if list_backups(wt):
+                restore(wt, None)
         disable_autoheal(target)
         return
 
     if "--remove" in args:
         # Prefer a full revert to the user's pre-skin state (backup); if none
-        # exists, strip the injected markers in place.
-        names = list_backups(target)
-        if names:
-            restore(target, names[0])
-        else:
-            strip_skin(target)
-        print("[LCARS] skin removed; original dashboard restored at " + target)
+        # exists, strip the injected markers in place. Cover both renderers.
+        surfaces = [target]
+        wt = find_webapp_target(target)
+        if wt and os.path.abspath(wt) != os.path.abspath(target):
+            surfaces.append(wt)
+        for t in surfaces:
+            if list_backups(t):
+                restore(t, None)
+            else:
+                strip_skin(t)
+            print("[LCARS] skin removed; original restored at " + t)
         disable_autoheal(target)
         return
 
@@ -1023,6 +1097,13 @@ def main():
         print("[LCARS] dashboard structure: "
               + ("ok" if not missing else "MISSING " + ", ".join(missing)))
         print("[LCARS] auto-heal after a Hermes update: " + autostart_status(target))
+        wt = find_webapp_target(target)
+        if wt and os.path.abspath(wt) != os.path.abspath(target):
+            print("[LCARS] webapp target: " + wt)
+            wmissing = preflight.missing_anchors(wt)
+            print("[LCARS] webapp structure: "
+                  + ("ok" if not wmissing else "MISSING " + ", ".join(wmissing)))
+            print("[LCARS] webapp skin: " + ("applied" if has_skin(wt) else "not applied"))
         for w in warnings:
             print("[LCARS] warning: " + w)
         if fatals:
@@ -1094,11 +1175,15 @@ def main():
         # …and make it run outside Hermes too: a Hermes update wipes web_dist
         # AND stops the gateway whose cron ticker would otherwise heal it.
         ensure_autostart_healer(target)
-    if proc.returncode == 0 and has_skin(target):
+    rc = proc.returncode
+    if rc == 0 and has_skin(target):
         print("[LCARS] verified: skin markers present in dashboard — done.")
-    elif proc.returncode == 0:
+        wrc = _apply_webapp_surface(target)
+        if wrc:
+            rc = wrc
+    elif rc == 0:
         print("[LCARS] WARNING: skin markers not found after apply — please report this.")
-    sys.exit(proc.returncode)
+    sys.exit(rc)
 
 
 if __name__ == "__main__":
