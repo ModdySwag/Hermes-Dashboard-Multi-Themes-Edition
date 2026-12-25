@@ -108,3 +108,7 @@ See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
 
   Thanks for checking out this release
   Enjoy the LCARS theme on your Hermes dashboard :) Cheers Moddy !
+
+---
+
+**More from Moddy:** [the whole portfolio — every project and page in one place →](https://moddys.net/portfolio/)
