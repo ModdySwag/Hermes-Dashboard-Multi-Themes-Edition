@@ -69,6 +69,23 @@ Tested headless in Chromium, Firefox, and WebKit with **zero script errors**.
   Backups are mirrored into Hermes' data folder (`lcars-backups/`) so they survive you
   moving or deleting the installer bundle.
 
+**Compatibility check — 2026-12-25:**
+- Verified against **Hermes Agent v1.0.8** (installed dashboard, live browser audit)
+  and **v1.1.1** (latest stable; its source diff leaves the theme provider, app shell,
+  stylesheet entry, sidebar and `/chat` page unchanged).
+- 13 themes cycle and persist; 12 wallpapers serve; 17 built-in dashboard pages plus
+  2 plugin tabs render with the skin.
+- Chat view-stability harness: 72 scenarios over Chromium, Firefox and WebKit, 0 failures.
+- Small screens: Theme Options stays on-screen and opens at 390 px.
+- Auto-heal has re-skinned the dashboard after every Hermes update so far,
+  including v1.0.8 on 2026-12-23.
+
+**Heads-up:** Hermes v1.0.8 marks `hermes dashboard` as deprecated in favour of its
+newer gateway Webapp and Desktop app. Those are separate renderer bundles and are
+**not** skinned by this release — the installer targets `hermes_cli/web_dist`.
+
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
+
 **Privacy & safety:**
 - No network calls from the skin. No telemetry. No external fonts.
 - Wallpapers are original works by Moddy (MIT licensed) — see `assets/ATTRIBUTION.md`.

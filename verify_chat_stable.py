@@ -164,6 +164,20 @@ def main():
     check("all /assets refs exist", not missing, missing)
     check("dashboard anchors intact", '<div id="root">' in html and "</html>" in html)
 
+    # skin regressions the chat harness cannot see: the desktop-width header used
+    # to push Theme Options off-screen on a phone-width window, and an
+    # aria-hidden wrapper hid the button from assistive tech.
+    check("13 theme palettes injected", len(re.findall(r"html\.lcars-skin\.theme-\d+ \{", html)) == 13)
+    check("responsive header rules present",
+          "@media (max-width:760px)" in html and "@media (max-width:480px)" in html
+          and "#lcars-opts-btn .label { display:none; }" in html)
+    check("Theme Options not under aria-hidden",
+          '<div class="lcars-frame" aria-hidden="true">' not in html
+          and 'id="lcars-opts-btn" type="button" aria-label="Theme options"' in html)
+    check("series tokens follow the LCARS palette",
+          "--series-input-token:var(--lcars-peach) !important;" in html
+          and "--series-output-token:var(--lcars-blue) !important;" in html)
+
     # 3. idempotence
     first = sha(target)
     proc2 = engine(target)
@@ -228,6 +242,7 @@ def main():
     proc8 = installer(target, "--check")
     check("apply.py --check READY", proc8.returncode == 0 and "result: READY" in proc8.stdout,
           proc8.stdout.strip().splitlines()[-1] if proc8.stdout.strip() else "")
+    check("--check reports the installer version", "[LCARS] installer: v1.5.0" in proc8.stdout)
 
     check("the pristine copy was never written", sha(original) == orig_sha)
 

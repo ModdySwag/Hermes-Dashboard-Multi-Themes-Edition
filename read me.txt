@@ -21,6 +21,7 @@ WHAT YOU SHOULD SEE IN THIS FOLDER
     assets/              - licensing / attribution notes
     LICENSE              - the MIT license
     SECURITY.md          - security & privacy notes
+    CHANGELOG.md         - what changed in each release (v1.5.0 is current)
     read me.txt          - this file
 
 That is the complete package. Nothing else needs extracting.
@@ -321,6 +322,22 @@ Dashboard requirements:
     Hermes' own logic, config, sessions, API keys, or data.
   - Original dashboard is auto-backed-up on first apply; --restore returns it
     exactly.
+
+Compatibility check (2026-12-25, v1.5.0):
+  - Verified live against Hermes Agent v1.0.8 (the installed dashboard build):
+    17 built-in pages plus 2 plugin tabs rendered with the skin, all 13 themes
+    cycled and persisted, all 12 wallpaper files served. Checked against the
+    v1.1.1 source too: its changes leave the theme provider, app shell and
+    /chat page alone.
+  - Theme Options now stays on-screen on a narrow (390 px) window: the header
+    compacts and the button keeps its gear icon. Earlier releases pushed the
+    button off-screen on phones.
+  - The Models/Analytics data-series colours now follow the active LCARS theme.
+  - Heads-up: Hermes v1.0.8 marks `hermes dashboard` as deprecated in favour of
+    its gateway Webapp and Hermes Desktop app. Those use separate renderer
+    bundles and are NOT skinned by this release; the installer targets
+    hermes_cli/web_dist/index.html.
+  - See CHANGELOG.md for the full v1.5.0 notes and earlier releases.
 
 Notes:
   - Wallpapers are original works by Moddy (MIT licensed) - see assets/ATTRIBUTION.md.

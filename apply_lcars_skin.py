@@ -332,6 +332,9 @@ def build_style(uri):
         --color-popover-foreground:var(--lcars-peach) !important;
         --color-secondary:rgba(10,10,10,0.72) !important;
         --color-secondary-foreground:var(--lcars-peach) !important;
+        /* Hermes v1.0+ data-series accents (Models / Analytics token visuals). */
+        --series-input-token:var(--lcars-peach) !important;
+        --series-output-token:var(--lcars-blue) !important;
       }
       html.lcars-skin body {
         background-color: var(--lcars-black);
@@ -436,6 +439,23 @@ __THEME_RULES__
       #lcars-panel input[type="range"]::-webkit-slider-thumb { -webkit-appearance:none; appearance:none; width:14px; height:14px; border-radius:50%; background:#ffcc99; border:2px solid #000; cursor:pointer; }
       #lcars-panel input[type="range"]::-moz-range-thumb { width:14px; height:14px; border-radius:50%; background:#ffcc99; border:2px solid #000; cursor:pointer; }
       #lcars-panel .val { min-width:34px; text-align:right; color:#fff; }
+      /* ---- small screens: never lose the Theme Options button ---- */
+      #lcars-opts-btn .label { white-space:nowrap; }
+      @media (max-width:760px) {
+        html.lcars-skin .lcars-frame .blk { flex:0 0 auto; padding:0 12px; font-size:10px; border-radius:0 0 14px 0; }
+        html.lcars-skin .lcars-frame .lil { display:none; }
+        html.lcars-skin .lcars-frame .blu { min-width:0; padding-left:8px; padding-right:6px; gap:6px; }
+        html.lcars-skin .lcars-frame .pea { flex:0 0 18px; }
+        html.lcars-skin .lcars-frame .red { flex:0 0 18px; }
+        html.lcars-skin #lcars-banner-text { display:none; }
+        #lcars-opts-btn { padding:3px 10px; }
+      }
+      @media (max-width:480px) {
+        html.lcars-skin .lcars-frame .pea,
+        html.lcars-skin .lcars-frame .red { display:none; }
+        #lcars-opts-btn .label { display:none; }
+        #lcars-opts-btn { gap:6px; padding:3px 9px; }
+      }
     </style>
 """ + M_STYLE_E).replace("__BRIDGE__", _bg(uri, "__BRIDGE__")).replace("__THEME_RULES__", theme_rules)
 
@@ -443,17 +463,17 @@ __THEME_RULES__
 def build_body():
     names_json = json.dumps([t["name"] for t in THEMES])
     return (M_BODY_S + """
-    <div class="lcars-frame" aria-hidden="true">
-      <div class="blk">Moddys Dashboard</div>
-      <div class="lil"></div>
+    <div class="lcars-frame">
+      <div class="blk" aria-hidden="true">Moddys Dashboard</div>
+      <div class="lil" aria-hidden="true"></div>
       <div class="blu">
-        <span id="lcars-banner-text">USS Agent &nbsp;·&nbsp; Main Bridge</span>
-        <button id="lcars-opts-btn" type="button" aria-expanded="false" aria-controls="lcars-panel">
+        <span id="lcars-banner-text" aria-hidden="true">USS Agent &nbsp;·&nbsp; Main Bridge</span>
+        <button id="lcars-opts-btn" type="button" aria-label="Theme options" aria-expanded="false" aria-controls="lcars-panel">
           <span class="ico">⚙</span><span class="label">Theme Options</span><span class="chev">▼</span>
         </button>
       </div>
-      <div class="pea"></div>
-      <div class="red"></div>
+      <div class="pea" aria-hidden="true"></div>
+      <div class="red" aria-hidden="true"></div>
     </div>
     <div id="lcars-panel" role="dialog" aria-label="LCARS theme options">
       <div class="head">

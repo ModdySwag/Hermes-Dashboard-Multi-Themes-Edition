@@ -67,6 +67,8 @@ import time
 
 import preflight
 
+__version__ = "1.5.0"
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 SKIN = os.path.join(HERE, "apply_lcars_skin.py")
 AUTOHEAL_NAME = "lcars_autoheal.py"          # portable watchdog; see its header
@@ -1014,6 +1016,7 @@ def main():
     if check_only:
         fatals, warnings = preflight.check_bundle(HERE)
         print("[LCARS] ---- installer check ----")
+        print("[LCARS] installer: v" + __version__)
         print("[LCARS] python: " + sys.version.split()[0] + " (3.8+ required: ok)")
         print("[LCARS] target: " + target)
         missing = preflight.missing_anchors(target)
